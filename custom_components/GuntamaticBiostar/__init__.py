@@ -79,11 +79,20 @@ class Biostar:
                 elif API == APIEndpoints[1]:
                     dataValues = json.loads(r.replace(',,', ','))
 
-        for i in range(len(dataDescription)):
-            key = dataDescription[i].get("name")
-            unitOfMeasurement = dataDescription[i].get("unit")
-            dataValue = dataValues[i]
-            data[key] = [dataValue, unitOfMeasurement]
+        # On firmware 3.x the /ext/ endpoints return an error object like
+        # {"err": "Keine Berechtigung"} instead of a list. Skip the new-API
+        # merge in that case and rely on the legacy endpoints below.
+        if isinstance(dataDescription, list) and isinstance(dataValues, list):
+            for i in range(len(dataDescription)):
+                key = dataDescription[i].get("name")
+                unitOfMeasurement = dataDescription[i].get("unit")
+                dataValue = dataValues[i]
+                data[key] = [dataValue, unitOfMeasurement]
+        else:
+            _LOGGER.debug(
+                "New Biostar API (/ext/) unavailable, falling back to legacy API: %s",
+                dataDescription,
+            )
 
         # Get data from old API
         APIEndpoints = [

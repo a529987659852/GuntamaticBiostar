@@ -71,7 +71,8 @@ class GuntamaticBinarySensor(
 
     @property
     def is_on(self) -> bool | None:
-        return self._sensor_data.get(self.entity_description.key)[0]
+        data = self._sensor_data.get(self.entity_description.key)
+        return data[0] if data is not None else None
 
     @callback
     def _handle_coordinator_update(self) -> None:
