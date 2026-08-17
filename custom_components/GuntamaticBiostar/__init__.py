@@ -79,11 +79,20 @@ class Biostar:
                 elif API == APIEndpoints[1]:
                     dataValues = json.loads(r.replace(',,', ','))
 
-        for i in range(len(dataDescription)):
-            key = dataDescription[i].get("name")
-            unitOfMeasurement = dataDescription[i].get("unit")
-            dataValue = dataValues[i]
-            data[key] = [dataValue, unitOfMeasurement]
+        # On firmware 3.x the /ext/ endpoints return an error object like
+        # {"err": "Keine Berechtigung"} instead of a list. Skip the new-API
+        # merge in that case and rely on the legacy endpoints below.
+        if isinstance(dataDescription, list) and isinstance(dataValues, list):
+            for i in range(len(dataDescription)):
+                key = dataDescription[i].get("name")
+                unitOfMeasurement = dataDescription[i].get("unit")
+                dataValue = dataValues[i]
+                data[key] = [dataValue, unitOfMeasurement]
+        else:
+            _LOGGER.debug(
+                "New Biostar API (/ext/) unavailable, falling back to legacy API: %s",
+                dataDescription,
+            )
 
         # Get data from old API
         APIEndpoints = [
@@ -124,6 +133,47 @@ class Biostar:
                 dataValue = int(dataValues[i])
 
             data[key] = [dataValue, unitOfMeasurement]
+
+        # Supplementary data from /status.cgi — undocumented, not part of
+        # the official daqdesc/daqdata or /ext/ API this integration was
+        # built against, but reachable without an API key and gives a few
+        # values (Wochenprogramm-Sollwerte, strukturierte Fehlerliste) that
+        # neither the legacy nor the /ext/ endpoint expose. Kept defensive:
+        # a failure here must not take down the sensors that already work.
+        try:
+            async with self._session.get(f"http://{self._host}/status.cgi") as resp:
+                if resp.status == 200:
+                    statusData = json.loads(await resp.text())
+                    data["Status Zustand"] = [statusData.get("state"), None]
+                    errors = statusData.get("error", [])
+                    data["Status Fehleranzahl"] = [len(errors), None]
+                    heatCircuits = statusData.get("heat_circ", [])
+                    if heatCircuits:
+                        data["Status Heizkreis 0 Soll Tag"] = [
+                            heatCircuits[0].get("day_temp"),
+                            "°C",
+                        ]
+                        data["Status Heizkreis 0 Soll Nacht"] = [
+                            heatCircuits[0].get("night_temp"),
+                            "°C",
+                        ]
+                    waterCircuits = statusData.get("water_circ", [])
+                    if waterCircuits:
+                        data["Status Warmwasser Soll"] = [
+                            waterCircuits[0].get("sp_temp"),
+                            "°C",
+                        ]
+                    # Cumulative amount of fuel already burned (m³).
+                    fuel = statusData.get("fuel")
+                    if fuel is not None:
+                        data["Status Brennstoffverbrauch"] = [fuel, "m³"]
+                else:
+                    _LOGGER.debug(
+                        "Biostar /status.cgi returned %s, skipping supplementary sensors",
+                        resp.status,
+                    )
+        except Exception as err:
+            _LOGGER.debug("Biostar /status.cgi unavailable: %s", err)
 
         _LOGGER.debug("Data retrieved from Biostar: %s", data)
 

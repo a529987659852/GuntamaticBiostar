@@ -349,6 +349,61 @@ SENSOR_DESC = [
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:cog",
     ),
+    # Supplementary sensors from the undocumented /status.cgi endpoint. Not
+    # part of the official daqdesc/daqdata or /ext/ API, but reachable without
+    # an API key and exposing values available nowhere else.
+    SensorEntityDescription(
+        key="Status Zustand",
+        name="Status Zustand",
+        device_class=None,
+        native_unit_of_measurement=None,
+        state_class=None,
+        icon="mdi:information-outline",
+    ),
+    SensorEntityDescription(
+        key="Status Fehleranzahl",
+        name="Status Fehleranzahl",
+        device_class=None,
+        native_unit_of_measurement=None,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:alert-circle-outline",
+    ),
+    SensorEntityDescription(
+        key="Status Heizkreis 0 Soll Tag",
+        name="Status Heizkreis 0 Soll Tag",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:thermometer",
+    ),
+    SensorEntityDescription(
+        key="Status Heizkreis 0 Soll Nacht",
+        name="Status Heizkreis 0 Soll Nacht",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:thermometer-low",
+    ),
+    SensorEntityDescription(
+        key="Status Warmwasser Soll",
+        name="Status Warmwasser Soll",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:water-thermometer",
+    ),
+    # /status.cgi `fuel`: cumulative amount of fuel already burned in m³
+    # (a monotonically increasing counter → total_increasing, so HA can
+    # derive long-term / energy statistics from it). On firmware 3.x the
+    # legacy API no longer exposes a fuel counter, so this fills that gap.
+    SensorEntityDescription(
+        key="Status Brennstoffverbrauch",
+        name="Status Brennstoffverbrauch",
+        device_class=None,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:sack",
+    ),
 ]
 
 BINARY_SENSOR_DESC = [
